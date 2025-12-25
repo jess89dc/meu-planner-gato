@@ -1,0 +1,13 @@
+/* Adicione dentro da tag <style> */
+body {
+    touch-action: manipulation; /* Evita zoom de duplo clique */
+    user-select: none; /* Evita selecionar texto sem querer */
+}
+
+input, button {
+    font-size: 16px !important; /* Evita que o iPhone dê zoom automático no input */
+}
+
+.grid-layout {
+    padding-bottom: 50px; /* Espaço para não bater na barra de navegação do celular */
+}

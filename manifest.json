@@ -1,0 +1,15 @@
+{
+  "name": "Cat Finance Planner",
+  "short_name": "CatPlanner",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#f4f7f6",
+  "theme_color": "#6c5ce7",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/1864/1864514.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

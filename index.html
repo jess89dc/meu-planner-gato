@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+    <link rel="Style" href="../Planner CatFinanceiro/CSS.css"
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cat Finance Ultimate 🐱💎</title>
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/1864/1864514.png">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --primary: #6c5ce7;
+            --secondary: #00cec9;
+            --danger: #ff7675;
+            --text-color: #2d3436;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg-color); color: var(--text-color); margin: 0; padding: 20px; }
+        .grid-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; max-width: 1200px; margin: 0 auto; }
+        
+        .card { background: var(--card-bg); padding: 20px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        .full-width { grid-column: 1 / -1; }
+        .half-width { grid-column: span 1; }
+
+        .header-tools { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; }
+        .safe-box { background: var(--primary); color: white; padding: 15px 25px; border-radius: 15px; display: flex; align-items: center; gap: 20px; }
+        
+        .cat-display { text-align: center; }
+        #cat-emoji { font-size: 80px; display: block; transition: transform 0.3s; }
+        
+        input, select { width: 100%; padding: 10px; margin: 8px 0; border: 2px solid #eee; border-radius: 10px; box-sizing: border-box; }
+        .btn { border: none; padding: 12px; border-radius: 10px; cursor: pointer; font-weight: bold; width: 100%; transition: 0.3s; }
+        .btn-add { background: var(--primary); color: white; }
+        .btn-safe { background: #fff; color: var(--primary); width: auto; padding: 5px 15px; }
+
+        .scroll-list { max-height: 150px; overflow-y: auto; margin-top: 10px; border-top: 1px solid #eee; }
+        .item-lista { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f9f9f9; font-size: 0.9rem; }
+
+        .charts-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; grid-column: 1 / -1; }
+        @media (max-width: 768px) { .charts-container { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+<div class="grid-layout">
+    <div class="card full-width header-tools">
+        <div>
+            <strong>Mês:</strong>
+            <select id="sel-mes" onchange="mudarPeriodo()" style="width: 130px;">
+                <option value="0">Janeiro</option><option value="1">Fevereiro</option><option value="2">Março</option>
+                <option value="3">Abril</option><option value="4">Maio</option><option value="5">Junho</option>
+                <option value="6">Julho</option><option value="7">Agosto</option><option value="8">Setembro</option>
+                <option value="9">Outubro</option><option value="10">Novembro</option><option value="11">Dezembro</option>
+            </select>
+            <select id="sel-ano" onchange="mudarPeriodo()" style="width: 100px;">
+                <option value="2025">2025</option><option value="2026">2026</option>
+            </select>
+        </div>
+        <div class="safe-box">
+            <div><small>💰 Cofre</small><div style="font-size: 1.4rem; font-weight: bold;" id="saldo-cofre">R$ 0,00</div></div>
+            <div>
+                <button class="btn btn-safe" onclick="operacaoCofre('in')">📥</button>
+                <button class="btn btn-safe" onclick="operacaoCofre('out')">📤</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card cat-display">
+        <span id="cat-emoji">😺</span>
+        <h3 id="cat-msg">Miau!</h3>
+        <div style="text-align: left; background: #f9f9f9; padding: 15px; border-radius: 10px;">
+            <label>Sua Receita:</label>
+            <input type="number" id="input-receita" placeholder="R$ 0,00" oninput="salvar()">
+            <div style="margin-top: 10px;"><b>Saldo:</b> <span id="txt-saldo-mensal">R$ 0,00</span></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Novo Gasto</h3>
+        <input type="text" id="ins-motivo" placeholder="Ex: Aluguel, Comida...">
+        <input type="number" id="ins-valor" placeholder="R$ 0,00">
+        <button class="btn btn-add" onclick="addDespesa()">Adicionar</button>
+        <div class="scroll-list" id="lista-gastos"></div>
+    </div>
+
+    <div class="charts-container">
+        <div class="card">
+            <h3>📊 Gastos do Mês (Onde gastei?)</h3>
+            <canvas id="chartMensal"></canvas>
+        </div>
+        <div class="card">
+            <h3>📈 Evolução Anual (Saldo)</h3>
+            <canvas id="chartAnual"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+    let dados = JSON.parse(localStorage.getItem('catDataV2')) || { meses: {}, cofre: 0 };
+    let chartAnual, chartMensal;
+
+    function getKey() { return `${document.getElementById('sel-mes').value}-${document.getElementById('sel-ano').value}`; }
+
+    function mudarPeriodo() {
+        const key = getKey();
+        if (!dados.meses[key]) dados.meses[key] = { receita: 0, gastos: [] };
+        document.getElementById('input-receita').value = dados.meses[key].receita || "";
+        render();
+    }
+
+    function addDespesa() {
+        const m = document.getElementById('ins-motivo').value;
+        const v = parseFloat(document.getElementById('ins-valor').value);
+        if (m && v > 0) {
+            dados.meses[getKey()].gastos.push({ m, v });
+            document.getElementById('ins-motivo').value = "";
+            document.getElementById('ins-valor').value = "";
+            salvar();
+        }
+    }
+
+    function operacaoCofre(tipo) {
+        const v = parseFloat(prompt("Valor:"));
+        if (isNaN(v) || v <= 0) return;
+        tipo === 'in' ? dados.cofre += v : (v <= dados.cofre ? dados.cofre -= v : alert("Sem saldo!"));
+        salvar();
+    }
+
+    function salvar() {
+        dados.meses[getKey()].receita = parseFloat(document.getElementById('input-receita').value) || 0;
+        localStorage.setItem('catDataV2', JSON.stringify(dados));
+        render();
+    }
+
+function render() {
+        const key = getKey();
+        const info = dados.meses[key];
+        const totalG = info.gastos.reduce((acc, g) => acc + g.v, 0);
+        const receita = info.receita;
+        const saldo = receita - totalG;
+
+        document.getElementById('txt-saldo-mensal').innerText = `R$ ${saldo.toFixed(2)}`;
+        document.getElementById('saldo-cofre').innerText = `R$ ${dados.cofre.toFixed(2)}`;
+        document.getElementById('lista-gastos').innerHTML = info.gastos.map(g => 
+            `<div class="item-lista"><span>${g.m}</span><b style="color: var(--danger)">-R$ ${g.v.toFixed(2)}</b></div>`).join('');
+
+        const emoji = document.getElementById('cat-emoji');
+        const msg = document.getElementById('cat-msg');
+
+        // Lógica de Expressões consertada
+        if (receita === 0 && totalG === 0) {
+            emoji.innerText = "😴"; 
+            msg.innerText = "Zzz... Coloca uns números aí, humano.";
+        } else if (saldo < 0) {
+            if (Math.abs(saldo) > receita * 0.5) {
+                emoji.innerText = "🙀"; 
+                msg.innerText = "SOCORRO! Estamos no fundo do poço!";
+            } else {
+                emoji.innerText = "😿"; 
+                msg.innerText = "Miau... o saldo ficou vermelho.";
+            }
+        } else if (totalG > receita * 0.8) {
+            emoji.innerText = "😼"; 
+            msg.innerText = "Cuidado! Você já gastou quase tudo!";
+        } else if (totalG > 0 && totalG <= receita * 0.3) {
+            emoji.innerText = "😸"; 
+            msg.innerText = "Peixe premium liberado! Estamos economizando muito!";
+        } else {
+            emoji.innerText = "😺"; 
+            msg.innerText = "Tudo sob controle por enquanto.";
+        }
+
+        // Efeito visual de mudança
+        emoji.style.transform = "scale(1.2)";
+        setTimeout(() => emoji.style.transform = "scale(1)", 200);
+
+        renderCharts();
+    }
+
+    function renderCharts() {
+        // Gráfico Mensal (Pizza)
+        const ctxM = document.getElementById('chartMensal').getContext('2d');
+        const info = dados.meses[getKey()];
+        const cats = {};
+        info.gastos.forEach(g => cats[g.m] = (cats[g.m] || 0) + g.v);
+
+        if (chartMensal) chartMensal.destroy();
+        chartMensal = new Chart(ctxM, {
+            type: 'doughnut',
+            data: {
+                labels: Object.keys(cats),
+                datasets: [{ data: Object.values(cats), backgroundColor: ['#6c5ce7', '#fab1a0', '#00cec9', '#fd79a8', '#ffeaa7'] }]
+            }
+        });
+
+        // Gráfico Anual (Linha)
+        const ctxA = document.getElementById('chartAnual').getContext('2d');
+        const ano = document.getElementById('sel-ano').value;
+        const labels = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+        const valores = labels.map((_, i) => {
+            const k = `${i}-${ano}`;
+            return dados.meses[k] ? dados.meses[k].receita - dados.meses[k].gastos.reduce((a, b) => a + b.v, 0) : 0;
+        });
+
+        if (chartAnual) chartAnual.destroy();
+        chartAnual = new Chart(ctxA, {
+            type: 'line',
+            data: { labels, datasets: [{ label: 'Saldo R$', data: valores, borderColor: '#6c5ce7', fill: true, backgroundColor: 'rgba(108, 92, 231, 0.1)', tension: 0.4 }] }
+        });
+    }
+
+    window.onload = mudarPeriodo;
+</script>
+</body>
+</html>
